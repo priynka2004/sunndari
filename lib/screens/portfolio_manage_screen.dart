@@ -26,6 +26,7 @@ import '../utils/video_limits.dart';
 import 'portfolio_detail_screen.dart';
 import 'onboarding/artist_page_services_steps.dart' show kMakeupTypeCategory;
 import '../utils/api_logger.dart';
+import '../utils/approval_status.dart' show ApprovalStatusKind;
 import '../widgets/video_viewer.dart';
 
 /// SCREEN: Portfolio — grid of photos/videos, upload, reorder, open detail.
@@ -68,6 +69,62 @@ class _PortfolioManageScreenState extends State<PortfolioManageScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadApprovalKinds();
+  }
+
+  // id -> approved / pending / rejected, from /core/approval-status/get_all/.
+  // Customers only see items an admin approved, so each tile shows where its item stands.
+  Map<int, ApprovalStatusKind> _approvalKinds = {};
+
+  Future<void> _loadApprovalKinds() async {
+    try {
+      final list = await ServiceLocator.coreService.getApprovalStatuses();
+      final map = <int, ApprovalStatusKind>{};
+      for (final st in list) {
+        final n = st.name.trim().toLowerCase();
+        map[st.statusId] = n.contains('approv')
+            ? ApprovalStatusKind.approved
+            : n.contains('reject')
+                ? ApprovalStatusKind.rejected
+                : n.contains('pending')
+                    ? ApprovalStatusKind.pending
+                    : ApprovalStatusKind.unknown;
+      }
+      if (mounted) setState(() => _approvalKinds = map);
+    } catch (_) {
+      // No badges if the list can't be loaded; nothing else depends on it.
+    }
+  }
+
+  Widget _reviewBadge(int? id) {
+    if (_approvalKinds.isEmpty) return const SizedBox.shrink();
+    final kind = id == null ? ApprovalStatusKind.pending : (_approvalKinds[id] ?? ApprovalStatusKind.unknown);
+    late final String text;
+    late final Color color;
+    switch (kind) {
+      case ApprovalStatusKind.approved:
+        text = 'Visible to customers';
+        color = const Color(0xFF2E7D32);
+        break;
+      case ApprovalStatusKind.pending:
+        text = 'Under review · not visible yet';
+        color = const Color(0xFFEF6C00);
+        break;
+      case ApprovalStatusKind.rejected:
+        text = 'Rejected · not visible';
+        color = const Color(0xFFC62828);
+        break;
+      default:
+        return const SizedBox.shrink();
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+      child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+    );
   }
 
   /// Frees the timer when the screen closes.
@@ -502,6 +559,12 @@ class _PortfolioManageScreenState extends State<PortfolioManageScreen> {
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(color: AiraColors.blush),
                         ),
+                      Positioned(
+                        left: 6,
+                        right: 6,
+                        bottom: 6,
+                        child: Align(alignment: Alignment.bottomLeft, child: _reviewBadge(p.approvalStatusId)),
+                      ),
                       Positioned(
                         top: 6,
                         left: 6,

@@ -773,6 +773,18 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
+              child: SunndariSelectField(
+                label: 'Duration',
+                hint: 'Select Duration',
+                value: _minutes == null ? null : formatDuration(_minutes!),
+                onTap: () async {
+                  final v = await showSunndariDurationSheet(context, initial: _minutes);
+                  if (v != null) setState(() => _minutes = v);
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: SunndariField(
                 label: 'Price',
                 controller: _price,
@@ -783,18 +795,6 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
                   padding: const EdgeInsets.only(left: 12, right: 4),
                   child: Text('₹', style: AiraText.sans(fontSize: 15, fontWeight: FontWeight.w700, color: AiraColors.roseDeep)),
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SunndariSelectField(
-                label: 'Duration',
-                hint: 'Select Duration',
-                value: _minutes == null ? null : formatDuration(_minutes!),
-                onTap: () async {
-                  final v = await showSunndariDurationSheet(context, initial: _minutes);
-                  if (v != null) setState(() => _minutes = v);
-                },
               ),
             ),
           ],

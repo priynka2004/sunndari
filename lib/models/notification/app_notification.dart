@@ -3,6 +3,20 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+
+/// Server timestamps often come WITHOUT a timezone ("2026-11-30T10:37:00"), which
+/// Dart would read as local time and show 5h30m early. Treat those as UTC and
+/// always hand back local time.
+DateTime? _parseServerTime(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v.toLocal();
+  final raw = v.toString().trim();
+  if (raw.isEmpty) return null;
+  final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(raw);
+  final d = DateTime.tryParse(hasZone ? raw : '${raw.replaceFirst(' ', 'T')}Z');
+  return d?.toLocal();
+}
+
 /// Model: App Notification.
 class AppNotification {
   final int notificationId;
@@ -67,8 +81,7 @@ class AppNotification {
     }
 
     DateTime? parseDate(dynamic v) {
-      if (v == null) return null;
-      return DateTime.tryParse(v.toString());
+      return _parseServerTime(v);
     }
 
     final typeStr = pick(['type', 'notificationType', 'notification_type'])?.toString() ?? 'general';
@@ -114,9 +127,9 @@ class AppNotification {
     }
 
     DateTime parseCreatedAt(dynamic v) {
-      if (v is Timestamp) return v.toDate();
-      if (v is DateTime) return v;
-      if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
+      if (v is Timestamp) return v.toDate().toLocal();
+      if (v is DateTime) return v.toLocal();
+      if (v is String) return _parseServerTime(v) ?? DateTime.now();
       return DateTime.now();
     }
 

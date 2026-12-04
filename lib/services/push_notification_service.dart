@@ -136,23 +136,39 @@ class PushNotificationService {
 
     final messaging = FirebaseMessaging.instance;
 
-    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    try {
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] requestPermission failed: $e');
+    }
 
-    await messaging.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    try {
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] foreground options failed: $e');
+    }
 
-    await _subscribeToOwnTopic();
-    await _saveToken();
-    await _printTokenForTesting();
-    _listenForFirestoreBadge();
-    messaging.onTokenRefresh.listen((token) => _saveToken(token));
-
+    // Listeners FIRST: on iOS the token/topic calls below can throw or wait for
+    // the APNs token, and that must never stop messages from being handled.
     FirebaseMessaging.onMessage.listen(_onForegroundMessage);
-
     FirebaseMessaging.onMessageOpenedApp.listen((message) => _navigateFor(message.data));
+    messaging.onTokenRefresh.listen((token) {
+      _saveToken(token);
+      _subscribeToOwnTopic();
+    });
+    _listenForFirestoreBadge();
+
+    try {
+      await _subscribeToOwnTopic();
+      await _saveToken();
+      await _printTokenForTesting();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] token/topic setup failed: $e');
+    }
 
     final initialMessage = await messaging.getInitialMessage();
     if (initialMessage != null) {
@@ -160,9 +176,40 @@ class PushNotificationService {
     }
   }
 
+  /// iOS only: the FCM token (and topic subscription) does not work until Apple has
+  /// handed the device its APNs token, which can take a few seconds after the permission
+  /// prompt. Without waiting, getToken() throws / returns null and the iPhone never
+  /// receives a push.
+  Future<void> _waitForApnsToken() async {
+    if (!Platform.isIOS) return;
+    for (var i = 0; i < 20; i++) {
+      try {
+        final apns = await FirebaseMessaging.instance.getAPNSToken();
+        if (apns != null) return;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    if (kDebugMode) debugPrint('[Push] APNs token still not available after 10s');
+  }
+
+  /// FCM token that never throws (null when it cannot be fetched yet).
+  Future<String?> _safeFcmToken() async {
+    await _waitForApnsToken();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final t = await FirebaseMessaging.instance.getToken();
+        if (t != null && t.isNotEmpty) return t;
+      } catch (e) {
+        if (kDebugMode) debugPrint('[Push] getToken attempt ${attempt + 1} failed: $e');
+      }
+      await Future.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  }
+
   /// Saves token.
   Future<void> _saveToken([String? token]) async {
-    final fcmToken = token ?? await FirebaseMessaging.instance.getToken();
+    final fcmToken = token ?? await _safeFcmToken();
     if (fcmToken == null) return;
     await Future.wait([
       _saveTokenToFirestore(fcmToken),
@@ -175,7 +222,7 @@ class PushNotificationService {
     final userId = AppSession.instance.userId;
     if (userId == null) return;
     try {
-      final fcmToken = token ?? await FirebaseMessaging.instance.getToken();
+      final fcmToken = token ?? await _safeFcmToken();
       if (fcmToken == null) return;
       await _firestore.collection('fcm_tokens').doc(userId.toString()).set({
         'userId': userId,
@@ -220,6 +267,7 @@ class PushNotificationService {
     if (userId == null) return;
     final topic = 'user_$userId';
     try {
+      await _waitForApnsToken();
       await FirebaseMessaging.instance.subscribeToTopic(topic);
       _subscribedTopic = topic;
       if (kDebugMode) debugPrint('[Push] subscribed to topic: $topic');

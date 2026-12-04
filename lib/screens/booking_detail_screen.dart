@@ -889,6 +889,18 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         AppFeedback.showError(context, e is JourneyReasonError ? AppFeedback.friendlyMessage(e.reason) : e);
         return;
       }
+      // Artist answered "No": the customer must NOT get a completion code until the
+      // balance is collected and marked as received.
+      if (!received) {
+        if (mounted) setState(() => _pinBusy = false);
+        if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+        return;
+      }
+    }
+    // Already answered "No" earlier and still not marked as received → no code yet.
+    if (_booking?.paymentSummary?.notReceived == true) {
+      if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+      return;
     }
     setState(() => _pinBusy = true);
     try {
