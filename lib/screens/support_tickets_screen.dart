@@ -243,7 +243,7 @@ class _NewTicketScreenState extends State<_NewTicketScreen> {
       AppFeedback.showInfo(context, 'You Can Attach Up To 5 Files.');
       return;
     }
-    final f = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1800, maxHeight: 1800, imageQuality: 80); // keeps it under the 5 MB limit
     if (f != null) setState(() => _files.add(f));
   }
 

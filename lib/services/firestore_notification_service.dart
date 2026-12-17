@@ -12,7 +12,7 @@ class FirestoreNotificationService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> _collection(int userId) =>
-      _firestore.collection('user').doc(userId.toString()).collection('notifications');
+      _firestore.collection('users').doc(userId.toString()).collection('notifications');
 
   /// Notifications stream.
   Stream<List<AppNotification>> notificationsStream(int userId) {

@@ -3,6 +3,7 @@
 // (phone OTP, email OTP, password, Google and token refresh). The server saves it for the user.
 
 import 'dart:async';
+import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 /// Helper: current FCM (push) token of this device.
@@ -14,7 +15,14 @@ class FcmTokenHelper {
   /// the server simply keeps the one it already has.
   static Future<String?> current() async {
     try {
-      final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 4));
+      // iOS: the FCM token only exists after Apple hands over the APNs token (a few seconds).
+      if (Platform.isIOS) {
+        for (var i = 0; i < 10; i++) {
+          if (await FirebaseMessaging.instance.getAPNSToken() != null) break;
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+      }
+      final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 6));
       if (token == null || token.trim().isEmpty) return null;
       return token;
     } catch (_) {

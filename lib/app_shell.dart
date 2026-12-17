@@ -72,6 +72,7 @@ class _AiraAppShellState extends State<AiraAppShell> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _enforceProfileGate();
     _loadData();
+    PushNotificationService.instance.syncTokenOnResume(); // re-register the push token on every app start
     // Auto-refresh: every 45 s while the app is open, and whenever a push arrives.
     _autoRefreshTimer = Timer.periodic(const Duration(seconds: 45), (_) {
       if (_appInForeground) {
@@ -114,6 +115,8 @@ class _AiraAppShellState extends State<AiraAppShell> with WidgetsBindingObserver
       if (DateTime.now().difference(_lastLoad).inSeconds > 20) _loadData(silent: true);
       NotificationBadge.instance.refresh();
       _checkServiceAnnouncements();
+      // Keep the push token fresh for long-lived logins (it can expire while the session stays valid).
+      PushNotificationService.instance.syncTokenOnResume();
     }
   }
 

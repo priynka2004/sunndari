@@ -337,7 +337,8 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
     if (_makeupType == null) return 'Please Select A Makeup Type.';
     final price = double.tryParse(_price.text.trim());
     if (price == null || price <= 0) return 'Please Enter A Valid Price.';
-    if (price < 500) return 'Price Must Be At Least ₹500.';
+    // Server rule: price must be at least ₹1 (payment gateway minimum). Anything lower is a 400.
+    if (price < 1) return 'Price Must Be At Least ₹1.';
     if (price > 500000) return 'Price Looks Too High. Please Check It.';
     if (_minutes == null) return 'Please Select The Service Duration.';
     if (_included.text.trim().isEmpty) return 'Please Enter What Is Included.';
