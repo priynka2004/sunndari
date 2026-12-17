@@ -1,6 +1,7 @@
 // FILE: models/booking/booking.dart  |  MODEL
 // Booking returned by the backend (+ BookingStatusEnum).
 
+import '../../utils/booking_pin.dart';
 import '../user/customer_address.dart';
 import '../artist/salon_address.dart';
 import '../../utils/payment_status.dart';
@@ -189,7 +190,33 @@ class Booking {
         final v = json[k];
         if (v is Map) {
           try {
-            return CustomerAddress.fromJson(Map<String, dynamic>.from(v));
+            final m = Map<String, dynamic>.from(v);
+            // If the address object has no pin but the booking itself carries the customer's coordinates, use those.
+            final hasPin = (m['latitude'] ?? m['lat']) != null || m['location'] is Map || m['coordinates'] is Map;
+            if (!hasPin) {
+              for (final pair in const [
+                ['latitude', 'longitude'],
+                ['address_latitude', 'address_longitude'],
+                ['addressLatitude', 'addressLongitude'],
+                ['customer_latitude', 'customer_longitude'],
+                ['customerLatitude', 'customerLongitude'],
+              ]) {
+                if (json[pair[0]] != null && json[pair[1]] != null) {
+                  m['latitude'] = json[pair[0]];
+                  m['longitude'] = json[pair[1]];
+                  break;
+                }
+              }
+            }
+            // Last resort: the pin the customer app attached to the booking notes (see utils/booking_pin.dart).
+            if ((m['latitude'] ?? m['lat']) == null && m['location'] is! Map && m['coordinates'] is! Map) {
+              final notePin = BookingPin.read(json['notes']?.toString());
+              if (notePin != null) {
+                m['latitude'] = notePin[0];
+                m['longitude'] = notePin[1];
+              }
+            }
+            return CustomerAddress.fromJson(m);
           } catch (_) {}
         }
       }
@@ -231,7 +258,7 @@ class Booking {
           ? null
           : parseInt(json['paymentStatusId'] ?? json['payment_status_id']),
       totalAmount: parseAmount(json['totalAmount'] ?? json['total_amount']),
-      notes: asString(json['notes']),
+      notes: BookingPin.strip(asString(json['notes'])),
       cancelledBy: asString(json['cancelledBy'] ?? json['cancelled_by']),
       cancellationReason:
       asString(json['cancellationReason'] ?? json['cancellation_reason']),

@@ -690,6 +690,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     return v < 0 ? b.totalAmount : v;
   }
 
+  /// Shown when the booking's address has no exact map pin: directions then come from the address TEXT and can be off.
+  String get _approxNote => (_address != null && !_address!.hasCoordinates)
+      ? '\n(Approximate location - the client did not pin the exact spot on the map)'
+      : '';
+
   /// Shows the client's location on the map (a pin, no navigation) — used before the artist accepts a request.
   /// Uses the exact saved latitude / longitude when the client picked the address on Google Maps.
   Future<void> _viewOnMap() async {
@@ -889,6 +894,18 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         AppFeedback.showError(context, e is JourneyReasonError ? AppFeedback.friendlyMessage(e.reason) : e);
         return;
       }
+      // Artist answered "No": the customer must NOT get a completion code until the
+      // balance is collected and marked as received.
+      if (!received) {
+        if (mounted) setState(() => _pinBusy = false);
+        if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+        return;
+      }
+    }
+    // Already answered "No" earlier and still not marked as received → no code yet.
+    if (_booking?.paymentSummary?.notReceived == true) {
+      if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+      return;
     }
     setState(() => _pinBusy = true);
     try {
@@ -1248,7 +1265,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           _rowItem(Icons.location_on_outlined, 'Venue', _locationType?.name ?? '—',
               // When the client's address is on the booking, show it (with the map button below) so the artist
               // can judge the location BEFORE accepting. Otherwise keep the old note.
-              sub: _address != null ? _address!.fullText : 'Exact Address Shared After Confirmation',
+              sub: _address != null ? '${_address!.fullText}$_approxNote' : 'Exact Address Shared After Confirmation',
               last: (b?.notes ?? '').trim().isEmpty),
           if ((b?.notes ?? '').trim().isNotEmpty)
             _rowItem(Icons.edit_note_rounded, 'Special Request / Additional Information', b!.notes!.trim(), last: true),
@@ -1384,6 +1401,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               const SizedBox(height: 6),
               _rowItem(Icons.event_outlined, 'Date & Time', '$_dateText • $_timeLabel'),
               _rowItem(Icons.location_on_outlined, 'Client Venue', _locationLabel ?? '—',
+                  sub: _address != null && !_address!.hasCoordinates ? _approxNote.trim() : null,
                   last: (b?.notes ?? '').trim().isEmpty),
               if ((b?.notes ?? '').trim().isNotEmpty)
                 _rowItem(Icons.edit_note_rounded, 'Special Request / Additional Information', b!.notes!.trim(), last: true),

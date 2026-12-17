@@ -6,11 +6,14 @@
 //   GET /artists/profile/get/
 //   GET /artists/onboarding/status/
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../app_shell.dart';
 import '../../utils/app_feedback.dart';
 import '../../utils/approval_status.dart';
 import '../../utils/onboarding_progress.dart';
+import '../../services/push_notification_service.dart';
 import '../../utils/service_locator.dart';
 import '../onboarding/artist_page_setup_screen.dart';
 import '../onboarding/onboarding_flow_screen.dart';
@@ -34,6 +37,11 @@ const bool kRequireFirstApproval = true;
 /// API: GET /artists/profile/get/ · GET /artists/onboarding/status/
 Future<Widget> resolvePostAuthScreen() async {
   final profile = await ServiceLocator.artistService.getProfile();
+  // The user is signed in here, so set up push NOW — not only inside AiraAppShell.
+  // Artists waiting on "Onboarding Under Review" never reach the shell, so without this
+  // the permission prompt, FCM token save and topic subscription never happen for them.
+  // initMessaging() is idempotent; never block routing on it.
+  unawaited(PushNotificationService.instance.initMessaging());
   final statusId = profile.approvalStatusId;
   final kind = await resolveArtistStatusKind(profile);
 

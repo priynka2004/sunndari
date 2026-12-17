@@ -21,6 +21,19 @@ import '../../widgets/common.dart';
 import 'post_login_router.dart';
 import 'secure_account_screen.dart';
 
+/// Verify body + hidden role. This app is the Artist app, so the role is always "artist" and the
+/// user is never asked to pick it. Without it the server errors for numbers that have both an
+/// Artist and a Customer account.
+class _ArtistPhoneOtpVerify extends PhoneOtpVerify {
+  _ArtistPhoneOtpVerify({required super.phoneNumber, required super.otp});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    ...super.toJson(),
+    'role': RoleEnum.artist.toJson(),
+  };
+}
+
 /// SCREEN: Register — create a new artist account.
 class RegisterScreen extends StatefulWidget {
   final bool loginMode;
@@ -151,7 +164,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       // API call: authService.verifyPhoneOtp → POST /auth/phone-otp/verify/
-      await ServiceLocator.authService.verifyPhoneOtp(PhoneOtpVerify(phoneNumber: phone, otp: otp));
+      await ServiceLocator.authService.verifyPhoneOtp(_ArtistPhoneOtpVerify(phoneNumber: phone, otp: otp));
       if (!mounted) return;
       if (widget.loginMode) {
         await routeAfterLogin(context);

@@ -220,7 +220,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                                     Text(_item!.message,
                                         style: AiraText.sans(fontSize: 14, color: AiraColors.charcoalSoft, height: 1.5)),
                                     const SizedBox(height: 16),
-                                    Text(_formatDate(_item!.createdAt),
+                                    Text(_formatDate(_item!.createdAt.toLocal()),
                                         style: AiraText.sans(fontSize: 11.5, color: AiraColors.charcoalSoft)),
                                     if (_isChat) ...[
                                       const SizedBox(height: 20),

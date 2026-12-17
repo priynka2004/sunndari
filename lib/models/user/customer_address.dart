@@ -36,8 +36,16 @@ class CustomerAddress {
     }
 
     int i(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
-    final lat = d(json['latitude'] ?? json['lat']);
-    final lng = d(json['longitude'] ?? json['lng'] ?? json['lon']);
+    // Coordinates may sit directly on the address or inside a nested object (location / coordinates / geo).
+    Map? nested;
+    for (final k in const ['location', 'coordinates', 'geo', 'geolocation', 'latlng']) {
+      if (json[k] is Map) {
+        nested = json[k] as Map;
+        break;
+      }
+    }
+    final lat = d(json['latitude'] ?? json['lat'] ?? json['address_latitude'] ?? json['addressLatitude'] ?? nested?['latitude'] ?? nested?['lat']);
+    final lng = d(json['longitude'] ?? json['lng'] ?? json['lon'] ?? json['address_longitude'] ?? json['addressLongitude'] ?? nested?['longitude'] ?? nested?['lng'] ?? nested?['lon']);
     return CustomerAddress(
       addressId: i(json['addressId'] ?? json['address_id']),
       userId: i(json['userId'] ?? json['user_id']),

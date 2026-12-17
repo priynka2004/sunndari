@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -1123,12 +1124,13 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> with Widget
   /// Lets the user pick doc.
   Future<void> _pickDoc(void Function(XFile) set) async {
     try {
-      // Phone photos can be 5–10 MB; shrink them so the upload does not fail or time out.
-      final x = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1800, imageQuality: 80);
-      if (x == null) return;
-      final bytes = await x.length();
-      if (bytes > 8 * 1024 * 1024) {
-        if (mounted) AppFeedback.showWarning(context, 'This Photo Is Too Large (Over 8 MB). Please Choose A Smaller One.');
+      // Phone photos can be 5–10 MB (PNG / HEIC even more); shrink them so the upload does not fail.
+      final picked = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1800, maxHeight: 1800, imageQuality: 80);
+      if (picked == null) return;
+      // The server accepts at most 5 MB per document: compress here when the photo is bigger than ~4 MB.
+      final x = await _shrinkDocToLimit(picked);
+      if (x == null) {
+        if (mounted) AppFeedback.showWarning(context, 'This Photo Is Too Large And Could Not Be Reduced. Please Choose A Different Photo.');
         return;
       }
       // The picker's own copy lives in the cache folder, which Android can clean at any time
@@ -1137,6 +1139,39 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> with Widget
       if (mounted) setState(() => set(kept));
     } catch (e) {
       if (mounted) AppFeedback.showError(context, e);
+    }
+  }
+
+  /// Largest size we send for a KYC document (the server's limit is 5 MB; keep a safety margin).
+  static const int _kDocMaxBytes = 4 * 1024 * 1024;
+
+  /// Returns [x] if it is already small enough, otherwise a smaller JPEG copy (<= ~4 MB). Null if it cannot be reduced.
+  Future<XFile?> _shrinkDocToLimit(XFile x) async {
+    try {
+      if (await x.length() <= _kDocMaxBytes) return x;
+      final tmp = await getTemporaryDirectory();
+      // (longest side, JPEG quality): try gentler settings first, then smaller and smaller.
+      const attempts = [(1800, 80), (1600, 68), (1400, 58), (1200, 48), (1000, 40)];
+      for (final a in attempts) {
+        final dest = '${tmp.path}${Platform.pathSeparator}doc_small_${DateTime.now().microsecondsSinceEpoch}.jpg';
+        final out = await FlutterImageCompress.compressAndGetFile(
+          x.path,
+          dest,
+          quality: a.$2,
+          minWidth: a.$1,
+          minHeight: a.$1,
+          format: CompressFormat.jpeg,
+        );
+        if (out == null) continue;
+        if (await out.length() <= _kDocMaxBytes) return XFile(out.path, name: 'document.jpg');
+      }
+      return null;
+    } catch (_) {
+      // Compression plugin unavailable: still allow a photo that fits the server limit as it is.
+      try {
+        if (await x.length() <= 5 * 1024 * 1024 - 50 * 1024) return x;
+      } catch (_) {}
+      return null;
     }
   }
 

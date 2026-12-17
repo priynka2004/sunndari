@@ -1,5 +1,5 @@
 // FILE: models/artist/create_package.dart  |  MODEL
-// Request body to create a package. Price must be > 500; brands max 10 (50 chars each).
+// Request body to create a package. Price must be > 0 (the old ₹500 minimum was removed in the app; the backend must allow it too); brands max 10 (50 chars each).
 
 /// Model: Create Package.
 class CreatePackage {

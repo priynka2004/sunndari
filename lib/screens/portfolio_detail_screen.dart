@@ -50,6 +50,9 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
   /// Approval label.
   String _approvalLabel(int? id) {
     if (id == null) return 'Pending Review';
+    // Same ids the portfolio list uses: 1 = waiting for review, 2 = approved (customers only see approved items).
+    if (id == 1) return 'Under review · not visible to customers yet';
+    if (id == 2) return 'Approved · visible to customers';
     return 'Status #$id';
   }
 

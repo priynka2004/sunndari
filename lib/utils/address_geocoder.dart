@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'api_logger.dart';
+import 'google_places_config.dart';
 import '../models/user/customer_address.dart';
 
 /// Address Geocoder.
@@ -14,18 +15,28 @@ class AddressGeocoder {
   static Future<LatLng?> forAddress(CustomerAddress address) async {
     if (address.hasCoordinates) return LatLng(address.latitude!, address.longitude!);
     for (final q in address.geocodeQueries) {
-      final r = await geocode(q);
+      final r = await geocode(q, pin: address.pinCode);
       if (r != null) return r;
     }
     return null;
   }
 
   /// Converts address to coordinates for.
-  static Future<LatLng?> geocode(String query) async {
+  static Future<LatLng?> geocode(String query, {String? pin}) async {
     if (query.trim().isEmpty) return null;
-    final cached = _cache[query];
+    final cacheKey = '$query|${pin ?? ''}';
+    final cached = _cache[cacheKey];
     if (cached != null) return cached;
 
+    // 1) Google Geocoding first: far better than OpenStreetMap for Indian colony / sector addresses
+    //    (e.g. "C-1899, Rajajipuram, Lucknow" was resolved to Mahanagar by Nominatim).
+    final g = await _googleGeocode(query, pin: pin);
+    if (g != null) {
+      _cache[cacheKey] = g;
+      return g;
+    }
+
+    // 2) Fallback: OpenStreetMap Nominatim.
     try {
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/search'
@@ -44,12 +55,43 @@ class AddressGeocoder {
       final lng = double.tryParse(first['lon']?.toString() ?? '');
       if (lat == null || lng == null) return null;
       final result = LatLng(lat, lng);
-      _cache[query] = result;
+      _cache[cacheKey] = result;
       return result;
     } catch (e) {
       ApiLog.info('AddressGeocoder', 'geocode failed for "$query": $e');
       return null;
     }
+  }
+}
+
+/// Google Geocoding API (India only). Returns null when the key is missing, the request fails or nothing is found.
+Future<LatLng?> _googleGeocode(String query, {String? pin}) async {
+  if (!GooglePlacesConfig.isSet) return null;
+  try {
+    // Restrict to India AND the address's pincode when there is one, so a same-named block in another part of the
+    // city ("C Block" in Indiranagar) cannot win over the real one.
+    final pincode = (pin ?? '').trim();
+    final components = RegExp(r'^[0-9]{6}$').hasMatch(pincode) ? 'country:IN|postal_code:$pincode' : 'country:IN';
+    final url = Uri.parse(
+      'https://maps.googleapis.com/maps/api/geocode/json'
+      '?address=${Uri.encodeQueryComponent(query)}'
+      '&components=${Uri.encodeQueryComponent(components)}'
+      '&key=${GooglePlacesConfig.apiKey}',
+    );
+    final response = await ApiLog.get(url, tag: 'HTTP/geocode-google');
+    if (response.statusCode != 200) return null;
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (data['status'] != 'OK') return null;
+    final list = (data['results'] as List? ?? []).whereType<Map>().toList();
+    if (list.isEmpty) return null;
+    final loc = (list.first['geometry'] as Map?)?['location'] as Map?;
+    final lat = (loc?['lat'] as num?)?.toDouble();
+    final lng = (loc?['lng'] as num?)?.toDouble();
+    if (lat == null || lng == null) return null;
+    return LatLng(lat, lng);
+  } catch (e) {
+    ApiLog.info('AddressGeocoder', 'google geocode failed for "$query": $e');
+    return null;
   }
 }
 

@@ -557,7 +557,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   /// Choose the address on Google Maps: fills address, pincode and city and keeps the exact latitude / longitude.
   Future<void> _pickOnGoogle() async {
-    final place = await showGooglePlacePicker(context, title: 'Search Your Address');
+    final place = await showGooglePlacePicker(context, title: 'Search Your Address', initialLat: _baseLat, initialLng: _baseLng);
     if (place == null || !mounted) return;
     setState(() {
       _baseLat = place.lat;

@@ -337,7 +337,8 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
     if (_makeupType == null) return 'Please Select A Makeup Type.';
     final price = double.tryParse(_price.text.trim());
     if (price == null || price <= 0) return 'Please Enter A Valid Price.';
-    if (price < 500) return 'Price Must Be At Least ₹500.';
+    // Server rule: price must be at least ₹1 (payment gateway minimum). Anything lower is a 400.
+    if (price < 1) return 'Price Must Be At Least ₹1.';
     if (price > 500000) return 'Price Looks Too High. Please Check It.';
     if (_minutes == null) return 'Please Select The Service Duration.';
     if (_included.text.trim().isEmpty) return 'Please Enter What Is Included.';
@@ -773,6 +774,18 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
+              child: SunndariSelectField(
+                label: 'Duration',
+                hint: 'Select Duration',
+                value: _minutes == null ? null : formatDuration(_minutes!),
+                onTap: () async {
+                  final v = await showSunndariDurationSheet(context, initial: _minutes);
+                  if (v != null) setState(() => _minutes = v);
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: SunndariField(
                 label: 'Price',
                 controller: _price,
@@ -783,18 +796,6 @@ class ServicesPricingStepState extends State<ServicesPricingStep> implements Art
                   padding: const EdgeInsets.only(left: 12, right: 4),
                   child: Text('₹', style: AiraText.sans(fontSize: 15, fontWeight: FontWeight.w700, color: AiraColors.roseDeep)),
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SunndariSelectField(
-                label: 'Duration',
-                hint: 'Select Duration',
-                value: _minutes == null ? null : formatDuration(_minutes!),
-                onTap: () async {
-                  final v = await showSunndariDurationSheet(context, initial: _minutes);
-                  if (v != null) setState(() => _minutes = v);
-                },
               ),
             ),
           ],

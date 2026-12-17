@@ -11,8 +11,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
+import '../screens/auth/post_login_router.dart' show resolvePostAuthScreen;
 import '../screens/chat_screen.dart';
 import '../screens/booking_detail_screen.dart';
 import '../screens/notification_detail_screen.dart';
@@ -103,6 +105,9 @@ class PushNotificationService {
   bool _messagingInitialized = false;
   String? _subscribedTopic;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _badgeSub;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onOpenedSub;
+  StreamSubscription<String>? _onTokenRefreshSub;
 
   /// Initialises local notifications.
   Future<void> initLocalNotifications() async {
@@ -136,23 +141,42 @@ class PushNotificationService {
 
     final messaging = FirebaseMessaging.instance;
 
-    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    try {
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] requestPermission failed: $e');
+    }
 
-    await messaging.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    try {
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] foreground options failed: $e');
+    }
 
-    await _subscribeToOwnTopic();
-    await _saveToken();
-    await _printTokenForTesting();
+    // Listeners FIRST: on iOS the token/topic calls below can throw or wait for
+    // the APNs token, and that must never stop messages from being handled.
+    _onMessageSub?.cancel();
+    _onOpenedSub?.cancel();
+    _onTokenRefreshSub?.cancel();
+    _onMessageSub = FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+    _onOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) => _navigateFor(message.data));
+    _onTokenRefreshSub = messaging.onTokenRefresh.listen((token) {
+      _saveToken(token);
+      _subscribeToOwnTopic();
+    });
     _listenForFirestoreBadge();
-    messaging.onTokenRefresh.listen((token) => _saveToken(token));
 
-    FirebaseMessaging.onMessage.listen(_onForegroundMessage);
-
-    FirebaseMessaging.onMessageOpenedApp.listen((message) => _navigateFor(message.data));
+    try {
+      await _subscribeToOwnTopic();
+      await _saveToken();
+      await _printTokenForTesting();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] token/topic setup failed: $e');
+    }
 
     final initialMessage = await messaging.getInitialMessage();
     if (initialMessage != null) {
@@ -160,9 +184,102 @@ class PushNotificationService {
     }
   }
 
+  /// iOS only: the FCM token (and topic subscription) does not work until Apple has
+  /// handed the device its APNs token, which can take a few seconds after the permission
+  /// prompt. Without waiting, getToken() throws / returns null and the iPhone never
+  /// receives a push.
+  Future<void> _waitForApnsToken() async {
+    if (!Platform.isIOS) return;
+    for (var i = 0; i < 20; i++) {
+      try {
+        final apns = await FirebaseMessaging.instance.getAPNSToken();
+        if (apns != null) return;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    if (kDebugMode) debugPrint('[Push] APNs token still not available after 10s');
+  }
+
+  /// FCM token that never throws (null when it cannot be fetched yet).
+  Future<String?> _safeFcmToken() async {
+    await _waitForApnsToken();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final t = await FirebaseMessaging.instance.getToken();
+        if (t != null && t.isNotEmpty) return t;
+      } catch (e) {
+        if (kDebugMode) debugPrint('[Push] getToken attempt ${attempt + 1} failed: $e');
+      }
+      await Future.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  }
+
+
+  // ── Keep the push token fresh for long-lived logins ─────────────────────
+  // A session can stay signed in for weeks while Firebase rotates / invalidates the device token, and
+  // onTokenRefresh only fires while the app process is alive. So on every app start and every return to the
+  // app we compare the real token with the one the server has, re-send it when it changed (or every 12 h),
+  // and regenerate it from scratch (deleteToken -> getToken) once a week - the same effect as a re-login.
+  static const _kSyncMs = 'fcm_last_sync_ms';
+  static const _kSyncToken = 'fcm_last_synced_token';
+  static const _kRotateMs = 'fcm_last_rotate_ms';
+  bool _tokenSyncRunning = false;
+
+  Future<void> syncTokenOnResume({bool forceRotate = false}) async {
+    if (_tokenSyncRunning || AppSession.instance.userId == null) return;
+    _tokenSyncRunning = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      final lastRotate = prefs.getInt(_kRotateMs) ?? 0;
+      if (forceRotate || now - lastRotate > const Duration(days: 7).inMilliseconds) {
+        try {
+          await FirebaseMessaging.instance.deleteToken(); // next getToken() issues a brand-new one
+          
+          await prefs.setInt(_kRotateMs, now);
+        } catch (e) {
+          if (kDebugMode) debugPrint('[Push] could not regenerate the token: $e');
+        }
+      }
+
+      final token = await _safeFcmToken();
+      if (token == null || token.isEmpty) return;
+
+      final lastToken = prefs.getString(_kSyncToken);
+      final lastSync = prefs.getInt(_kSyncMs) ?? 0;
+      final changed = token != lastToken;
+      final stale = now - lastSync > const Duration(hours: 12).inMilliseconds;
+      if (!changed && !stale) return;
+
+      final ok = await _sendTokenEverywhere(token);
+      if (ok) {
+        await prefs.setString(_kSyncToken, token);
+        await prefs.setInt(_kSyncMs, now);
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] token sync failed: $e');
+    } finally {
+      _tokenSyncRunning = false;
+    }
+  }
+
+  Future<bool> _sendTokenEverywhere(String token) async {
+    var ok = false;
+    try {
+      await ServiceLocator.userService.updateFcmToken(token);
+      ok = true;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] failed to send token to backend: $e');
+    }
+    await _saveTokenToFirestore(token);
+    return ok;
+  }
+
   /// Saves token.
   Future<void> _saveToken([String? token]) async {
-    final fcmToken = token ?? await FirebaseMessaging.instance.getToken();
+    final fcmToken = token ?? await _safeFcmToken();
     if (fcmToken == null) return;
     await Future.wait([
       _saveTokenToFirestore(fcmToken),
@@ -175,7 +292,7 @@ class PushNotificationService {
     final userId = AppSession.instance.userId;
     if (userId == null) return;
     try {
-      final fcmToken = token ?? await FirebaseMessaging.instance.getToken();
+      final fcmToken = token ?? await _safeFcmToken();
       if (fcmToken == null) return;
       await _firestore.collection('fcm_tokens').doc(userId.toString()).set({
         'userId': userId,
@@ -220,6 +337,7 @@ class PushNotificationService {
     if (userId == null) return;
     final topic = 'user_$userId';
     try {
+      await _waitForApnsToken();
       await FirebaseMessaging.instance.subscribeToTopic(topic);
       _subscribedTopic = topic;
       if (kDebugMode) debugPrint('[Push] subscribed to topic: $topic');
@@ -234,7 +352,7 @@ class PushNotificationService {
     if (userId == null) return;
     _badgeSub?.cancel();
     _badgeSub = _firestore
-        .collection('user')
+        .collection('users')
         .doc(userId.toString())
         .collection('notifications')
         .where('isRead', isEqualTo: false)
@@ -253,6 +371,16 @@ class PushNotificationService {
   Future<void> resetForLogout() async {
     await _badgeSub?.cancel();
     _badgeSub = null;
+    await _onMessageSub?.cancel();
+    await _onOpenedSub?.cancel();
+    await _onTokenRefreshSub?.cancel();
+    _onMessageSub = _onOpenedSub = _onTokenRefreshSub = null;
+    // Forget what was synced so the next login registers its token from scratch.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kSyncToken);
+      await prefs.remove(_kSyncMs);
+    } catch (_) {}
 
     final userId = AppSession.instance.userId;
     if (userId != null) {
@@ -364,6 +492,15 @@ class PushNotificationService {
       return;
     }
 
+    // Admin approved this artist (server push `artist_approved`): refresh the profile and open the right screen -
+    // the registration-fee payment if the fee is still due, otherwise the page builder / the app.
+    // `role` is the receiver's role; ignore a push meant for the customer app.
+    final role = (data['role'] ?? '').toString().toLowerCase();
+    if (type == 'artist_approved' && (role.isEmpty || role == 'artist')) {
+      unawaited(_openAfterApproval());
+      return;
+    }
+
     // Admin's "add this special service" notification → straight to the Add Service screen.
     // (Only this type; every other notification below keeps its old navigation.)
     if (isAddServiceNotificationType(type)) {
@@ -410,6 +547,18 @@ class PushNotificationService {
 
     if (bookingId != null) {
       nav.push(MaterialPageRoute(builder: (_) => BookingDetailScreen(bookingId: bookingId)));
+    }
+  }
+
+  /// After `artist_approved`: re-read the profile and replace the screen stack with the correct next screen.
+  Future<void> _openAfterApproval() async {
+    try {
+      final screen = await resolvePostAuthScreen();
+      final nav = navigatorKey.currentState;
+      if (nav == null) return;
+      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => screen), (route) => false);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] could not open the screen after approval: $e');
     }
   }
 }

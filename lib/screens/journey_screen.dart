@@ -268,6 +268,17 @@ class _JourneyScreenState extends State<JourneyScreen> {
         return;
       }
       if (mounted) setState(() => _busy = false);
+      // Artist answered "No": the customer must NOT get a completion code until the
+      // balance is collected and marked as received.
+      if (!received) {
+        if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+        return;
+      }
+    }
+    // Already answered "No" earlier and still not marked as received → no code yet.
+    if (_booking?.paymentSummary?.notReceived == true) {
+      if (mounted) { AppFeedback.showError(context, 'Balance Not Received Yet — Collect The Payment From The Customer First, Then Mark It As Received To Complete The Service'); }
+      return;
     }
     // The photo of the finished service comes first: without it the server refuses the completion code.
     if (!_hasCompletionPhoto) {

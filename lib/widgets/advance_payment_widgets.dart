@@ -28,7 +28,7 @@ Future<bool?> askBalanceReceived(BuildContext context, PaymentSummary summary) {
                 style: AiraText.serif(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
-              'The Customer Already Paid ${_rs(summary.paidAmount)} Online. The Rest Is Paid To You After The Service. '
+              'The Customer Already Paid ${_rs(summary.paidAmount)} Online. The Rest Is Paid To You Before The Service. '
                   'If You Have Not Been Paid Yet, Choose No — You Can Still Answer Yes Later.',
               style: AiraText.sans(fontSize: 13, color: AiraColors.charcoalSoft, height: 1.4),
             ),
