@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../theme/tokens.dart';
+import '../utils/share_profile.dart' show shareOrigin;
 import '../widgets/common.dart';
 import '../models/artist/portfolio.dart';
 import '../models/artist/create_portfolio.dart';
@@ -85,10 +86,10 @@ class _PortfolioManageScreenState extends State<PortfolioManageScreen> {
         map[st.statusId] = n.contains('approv')
             ? ApprovalStatusKind.approved
             : n.contains('reject')
-                ? ApprovalStatusKind.rejected
-                : n.contains('pending')
-                    ? ApprovalStatusKind.pending
-                    : ApprovalStatusKind.unknown;
+            ? ApprovalStatusKind.rejected
+            : n.contains('pending')
+            ? ApprovalStatusKind.pending
+            : ApprovalStatusKind.unknown;
       }
       if (mounted) setState(() => _approvalKinds = map);
     } catch (_) {
@@ -417,6 +418,7 @@ class _PortfolioManageScreenState extends State<PortfolioManageScreen> {
       await Share.shareXFiles(
         [XFile(file.path)],
         text: (p.caption != null && p.caption!.isNotEmpty) ? p.caption : 'Shared Via Sunndari',
+        sharePositionOrigin: shareOrigin(context),
       );
     } catch (e) {
       if (mounted) AppFeedback.showError(context, e);

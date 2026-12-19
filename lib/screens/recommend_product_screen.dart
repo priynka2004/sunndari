@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../utils/app_feedback.dart';
+import '../utils/share_profile.dart' show shareOrigin;
 
 /// SCREEN: Recommend Product — pick beauty products for a client and share the list (local catalog).
 class RecommendProductScreen extends StatefulWidget {
@@ -74,7 +75,8 @@ class _RecommendProductScreenState extends State<RecommendProductScreen> {
       buffer.writeln('\n${_noteController.text.trim()}');
     }
     buffer.write('\n— Recommended via Sunndari');
-    await Share.share(buffer.toString());
+    if (!mounted) return;
+    await Share.share(buffer.toString(), sharePositionOrigin: shareOrigin(context));
   }
 
   /// Builds the UI.

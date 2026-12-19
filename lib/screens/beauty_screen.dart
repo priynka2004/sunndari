@@ -100,7 +100,8 @@ class _BeautyScreenState extends State<BeautyScreen> {
       if (look.caption?.trim().isNotEmpty == true) b.write('\n${look.caption!.trim()}');
       if (photo != null && photo.isNotEmpty) b.write('\n$photo');
       if (link != null && link.isNotEmpty) b.write('\nBook me here: $link');
-      await SharePlus.instance.share(ShareParams(text: b.toString()));
+      if (!mounted) return;
+      await SharePlus.instance.share(ShareParams(text: b.toString(), sharePositionOrigin: shareOrigin(context)));
     } catch (e) {
       if (mounted) AppFeedback.showError(context, e);
     } finally {

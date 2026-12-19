@@ -134,9 +134,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         final file = File('${dir.path}/post_preview$ext');
         await file.writeAsBytes(response.bodyBytes);
         if (!mounted) return;
-        await Share.shareXFiles([XFile(file.path)], text: text);
+        await Share.shareXFiles([XFile(file.path)], text: text, sharePositionOrigin: shareOrigin(context));
       } else {
-        await Share.share(text);
+        if (!mounted) return;
+        await Share.share(text, sharePositionOrigin: shareOrigin(context));
       }
     } catch (e) {
       if (mounted) AppFeedback.showError(context, e);

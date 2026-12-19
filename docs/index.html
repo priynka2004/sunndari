@@ -15,6 +15,7 @@
     .box { padding:32px 20px; max-width:360px; }
     a.btn { display:inline-block; margin-top:18px; padding:14px 28px; border-radius:30px;
             background:linear-gradient(90deg,#c2185b,#8e1240); color:#fff; text-decoration:none; font-weight:700; }
+    a.store { display:block; margin-top:14px; font-size:14px; color:#8e1240; }
     p.small { font-size:13px; opacity:.75; margin-top:18px; }
   </style>
 </head>
@@ -22,6 +23,7 @@
 <div class="box">
   <h2>Opening Sunndari…</h2>
   <a id="open" class="btn" href="#">View Artist &amp; Book</a>
+  <a id="store" class="store" href="#">Don't have the app? Install it</a>
   <p class="small">If the app does not open, tap the button above.<br>
     Inside WhatsApp: ⋮ menu → "Open in browser", then tap the button.</p>
 </div>
@@ -29,23 +31,52 @@
   var qs = new URLSearchParams(location.search);
   var slug = qs.get('slug') || '';
   var id = qs.get('id') || '';
+
   // CUSTOMER app (not the Artist app).
   var pkg = 'customer.sunndari.com';
   var scheme = 'sunndaricustomer';
+  // TODO: put the CUSTOMER app's App Store link here if it is different from this one.
+  var IOS_STORE = 'https://apps.apple.com/in/app/sunndari-artist/id6829472077';
+
   var params = [];
   if (slug) params.push('slug=' + encodeURIComponent(slug));
   if (id) params.push('id=' + encodeURIComponent(id));
   if (params.length) params.push('t=' + Date.now()); // each tap is unique
   var path = 'app/profile' + (params.length ? '?' + params.join('&') : '');
-  var isAndroid = /android/i.test(navigator.userAgent);
+
+  var ua = navigator.userAgent || '';
+  var isAndroid = /android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS reports as Mac
+
   // App not installed -> Play Store (customer app).
-  var store = 'https://play.google.com/store/apps/details?id=' + pkg
+  var playStore = 'https://play.google.com/store/apps/details?id=' + pkg
     + (params.length ? '&referrer=' + encodeURIComponent(params.slice(0, -1).join('&')) : '');
+
+  var storeUrl = isIOS ? IOS_STORE : playStore;
+  document.getElementById('store').href = storeUrl;
+
   var url = isAndroid
-    ? 'intent://' + path + '#Intent;scheme=' + scheme + ';package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end'
+    ? 'intent://' + path + '#Intent;scheme=' + scheme + ';package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(playStore) + ';end'
     : scheme + '://' + path;
   document.getElementById('open').href = url;
-  window.location.href = url;
+
+  // iOS has no intent:// fallback, so: try the app, and if this page is still
+  // visible after ~1.5s (app did not open), send the person to the App Store.
+  var left = false;
+  function markLeft() { left = true; }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) markLeft(); });
+  window.addEventListener('pagehide', markLeft);
+  window.addEventListener('blur', markLeft);
+
+  if (isIOS) {
+    window.location.href = url;
+    setTimeout(function () {
+      if (!left && !document.hidden) window.location.href = IOS_STORE;
+    }, 1500);
+  } else {
+    window.location.href = url;
+  }
 </script>
 </body>
 </html>
