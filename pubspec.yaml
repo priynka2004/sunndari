@@ -1,7 +1,7 @@
 name: aira_app
 description: "AiRA — AI assistant app for beauty & makeup artists (Sunndari)"
 publish_to: 'none'
-version: 1.0.0+6
+version: 1.0.2+10
 
 environment:
   sdk: ^3.6.1
@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  google_fonts: ^6.2.1
+  google_fonts: ^9.0.0
   http: ^1.2.2
   shared_preferences: ^2.3.2
   image_picker: ^1.1.2
@@ -32,8 +32,8 @@ dependencies:
   package_info_plus: ^9.0.1
   android_intent_plus: ^6.1.0
   geolocator: 13.0.4
-  flutter_image_compress: ^2.3.0   # NEW: shrink KYC document photos below the server 5 MB limit
-  google_maps_flutter: ^2.12.0   # NEW: map picker (Choose On Google Maps)
+  flutter_image_compress: ^2.3.0
+  google_maps_flutter: ^2.12.0
   app_links: ^6.4.0
   razorpay_flutter: ^1.3.7
   video_player: ^2.10.0
@@ -47,18 +47,15 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.1
 
 flutter_launcher_icons:
-  android: true
+  image_path: "assets/icon/app_icon_1024.png"
+  android: false
   ios: true
-  image_path: "assets/icon/aira_logo.png"
-  min_sdk_android: 21
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/icon/aira_logo.png"
+  remove_alpha_ios: true
 
 flutter:
-
   uses-material-design: true
 
   assets:
-    - assets/icon/aira_logo.png
+    - assets/icon/app_icon_1024.png
     - assets/images/splash_bg.png
     - assets/images/sunndari_logo.png
