@@ -315,10 +315,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else if (row == 'Edit Working Hours') {
         // Navigates to EditWorkingHoursScreen (per-day timings, same as onboarding)
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditWorkingHoursScreen()));
-      } else if (row == 'Travel Charges') {
+      } else if (row == 'Service Cities & Travel Charges') {
         // Navigates to EditTravelChargesScreen (see / change / remove the travel charge of each city)
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditTravelChargesScreen()));
-      } else if (row == 'Business') {
+      } else if (row == 'Portfolio & Business Details') {
         // Navigates to BusinessDetailsScreen (Locations | Portfolio | KYC tabs)
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessDetailsScreen(initialTab: 'setup')));
         _load();
@@ -564,8 +564,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           group('My Business', const [
             (Icons.design_services_outlined, 'Edit & Add Service'),
             (Icons.access_time_rounded, 'Edit Working Hours'),
-            (Icons.directions_car_outlined, 'Travel Charges'),
-            (Icons.storefront_outlined, 'Business'),
+            (Icons.directions_car_outlined, 'Service Cities & Travel Charges'),
+            (Icons.storefront_outlined, 'Portfolio & Business Details'),
           ]),
           group('Grow', const [
             (Icons.groups_2_outlined, 'My Clients'),

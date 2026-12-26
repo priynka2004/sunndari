@@ -672,9 +672,8 @@ class _ArtistPageSetupScreenState extends State<ArtistPageSetupScreen> {
         const SizedBox(height: 18),
         GestureDetector(
           onTap: () => _photoActions(hasPhoto: cover != null, isCover: true),
-          child: Container(
-            height: 150,
-            decoration: BoxDecoration(
+          child: AspectRatio(aspectRatio: 2, child: Container(
+                        decoration: BoxDecoration(
               color: AiraColors.pinkFill,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AiraColors.pinkBorder, width: 1.2),
@@ -693,7 +692,7 @@ class _ArtistPageSetupScreenState extends State<ArtistPageSetupScreen> {
                           style: AiraText.sans(fontSize: 12, color: AiraColors.charcoalSoft)),
                     ],
                   ),
-          ),
+          )),
         ),
         const SizedBox(height: 14),
         Row(

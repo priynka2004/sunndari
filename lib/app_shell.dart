@@ -303,6 +303,16 @@ class _AiraAppShellState extends State<AiraAppShell> with WidgetsBindingObserver
         ),
       ]);
       final profile = results[0] as ArtistProfile;
+      // The account name may have been changed after login.
+      try {
+        final id = AppSession.instance.userId;
+        if (id != null) {
+          final account = (await ServiceLocator.userService.getProfile(id)).name.trim();
+          if (account.isNotEmpty && account != AppSession.instance.name) {
+            await AppSession.instance.updateName(account);
+          }
+        }
+      } catch (_) {}
       // The server returns PAID bookings only (filter_key=paymentStatus&filter_value=paid).
       final bookings = (results[1] as List<Booking>).where((b) => !_paymentBlockedIds.contains(b.bookingId)).toList();
       _unconfirmedLiveIds.removeWhere((id) => bookings.any((b) => b.bookingId == id));
@@ -494,6 +504,9 @@ class _AiraAppShellState extends State<AiraAppShell> with WidgetsBindingObserver
       }
     }
 
+    // Opening Profile fetches the latest name and details.
+    if (target == 'profile' || target == 'settings') _loadData(silent: true);
+
     setState(() {
       if (target == 'bookings') {
         _screen = 'business';
@@ -675,7 +688,9 @@ class _AiraAppShellState extends State<AiraAppShell> with WidgetsBindingObserver
         break;
       case 'profile':
         mainScreen = SettingsScreen(
-          name: AppSession.instance.name ?? '',
+          name: (_profile?.displayName ?? '').trim().isNotEmpty
+              ? _profile!.displayName!.trim()
+              : (AppSession.instance.name ?? ''),
           city: _profile?.city,
           profile: _profile,
           onLogout: _logout,

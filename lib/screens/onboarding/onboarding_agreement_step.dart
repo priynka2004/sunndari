@@ -52,6 +52,12 @@ class _AgreementStepScreenState extends State<AgreementStepScreen> {
   }
 
   Future<void> _openPage({required bool terms}) async {
+    // Partner Agreement: always show the v1.2 text bundled in the app.
+    if (terms) {
+      _showDocumentSheet('Partner Agreement v1.2', _buildPartnerAgreementView());
+      return;
+    }
+
     var url = terms ? _termsUrl : _privacyUrl;
     if (url == null && !_pagesLoaded) {
       await _loadPages();
@@ -65,11 +71,7 @@ class _AgreementStepScreenState extends State<AgreementStepScreen> {
       return;
     }
 
-    if (terms) {
-      _showDocumentSheet('Partner Agreement', _buildPartnerAgreementView());
-    } else {
-      _showDocumentSheet('Privacy Policy', _buildPrivacyPolicyView());
-    }
+    _showDocumentSheet('Privacy Policy', _buildPrivacyPolicyView());
   }
 
   Future<void> _loadConsents() async {
@@ -294,7 +296,7 @@ class _AgreementStepScreenState extends State<AgreementStepScreen> {
           value: _agreedTerms,
           onChanged: (v) => _toggle(terms: v),
           prefix: 'I Have Read And Agree To The ',
-          linkText: 'Partner Agreement',
+          linkText: 'Partner Agreement v1.2 (including indemnity, clauses 7 and 8)',
           onLink: () => _openPage(terms: true),
         ),
         _consent(
@@ -347,8 +349,10 @@ class _AgreementStepScreenState extends State<AgreementStepScreen> {
 
         _paragraph('Sunndari connects customers with independent makeup artists. By joining as a Sunndari Artist Partner, you agree to follow the booking, payment, cancellation and professional-service rules below.'),
 
-        _sectionTitle('1. Your Partnership with Sunndari'),
-        _paragraph('You join Sunndari as an independent Artist Partner. Sunndari provides the technology platform through which customers can discover and book your services. You remain responsible for the services you offer and deliver to customers.'),
+        _sectionTitle('1. Independent Artist & Marketplace'),
+        _paragraph('This agreement is between you, the independent Artist, and ARA Cosmetech Pvt. Ltd. (ARA), operator of Sunndari. Each confirmed beauty service is contracted directly between you and the customer. You decide how to perform the work within the agreed scope, safety standards and applicable law.'),
+        _paragraph('What the platform does: Sunndari facilitates discovery, communication, booking, payments, refunds and complaint handling. ARA does not perform or supervise the beauty service or guarantee a particular result. Processing a payment or charging commission does not make ARA the beauty service provider.'),
+        _paragraph('The term Artist Partner is a platform label. You may work elsewhere. You are not an employee, agent, franchisee, legal partner or joint venturer of ARA. You cannot bind ARA or make promises on its behalf.'),
 
         _sectionTitle('2. Commission & Fees'),
         _paragraph('Sunndari currently charges a 10% commission on every successfully completed booking made through the platform.\n\nThe commission rate may change in the future. Any change will be communicated to you in advance and will apply only to future bookings. The commission applicable to an already confirmed booking will not be changed later.'),
@@ -379,6 +383,12 @@ class _AgreementStepScreenState extends State<AgreementStepScreen> {
 
         _sectionTitle('6. Agreement Updates'),
         _paragraph('Sunndari may update these terms or related platform policies in the future. Material changes that affect your commercial or operational obligations will be communicated before they take effect. Where required, Sunndari may ask you to accept the updated agreement before continuing to receive new bookings.'),
+        _sectionTitle('7. Responsibility for services and conduct'),
+        _paragraph('You are responsible for your work and the conduct of assistants you engage. This includes product selection, hygiene, checking disclosed sensitivities, following product safety instructions and obtaining informed consent. You are accountable for harm caused by your or your team\'s acts or omissions, including injuries, allergic reactions, infections, property damage, theft, fraud, harassment or misuse of customer data. Promptly report incidents to Sunndari and cooperate with lawful investigations.'),
+        _sectionTitle('8. Liability and indemnity'),
+        _paragraph('To the extent permitted by law, ARA assumes no liability for your or your team\'s independent acts or omissions. You agree to indemnify ARA for third-party damages, reasonable documented legal costs and prudent settlements to the extent caused by your or your team\'s negligence, misconduct, breach of law or breach of this agreement. ARA will promptly notify you, allow you to participate in the defence and consult you before settling. This excludes losses attributable to ARA. Nothing here limits ARA\'s own legal duties, liability for its own negligence, or any non-waivable consumer rights.'),
+        _sectionTitle('9. Electronic acceptance'),
+        _paragraph('I accept the Sunndari Artist Partner Agreement v1.2, including the commission, payout and cancellation terms, my independent status, service responsibilities and indemnity under clauses 7 and 8. By tapping "Agree & Continue", I electronically accept this agreement.'),
         const SizedBox(height: 20),
       ],
     );

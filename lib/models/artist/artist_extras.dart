@@ -435,6 +435,7 @@ class SupportTicket {
   final String? description;
   final String status;
   final int? bookingId;
+  final int? conversationId;
   final String? resolutionNote;
   final List<TicketAttachment> attachments;
   final String? createdAt;
@@ -446,6 +447,7 @@ class SupportTicket {
     this.description,
     this.status = 'open',
     this.bookingId,
+    this.conversationId,
     this.resolutionNote,
     this.attachments = const [],
     this.createdAt,
@@ -460,6 +462,7 @@ class SupportTicket {
     description: _s(j['description']),
     status: (j['status'] ?? 'open').toString(),
     bookingId: j['bookingId'] == null ? null : _i(j['bookingId']),
+    conversationId: j['conversationId'] == null ? null : _i(j['conversationId']),
     resolutionNote: _s(j['resolutionNote']),
     attachments: ((j['attachments'] as List?) ?? const [])
         .whereType<Map>()

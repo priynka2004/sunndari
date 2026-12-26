@@ -18,6 +18,7 @@ import '../theme/tokens.dart';
 import '../utils/app_feedback.dart';
 import '../utils/service_locator.dart';
 import '../widgets/common.dart';
+import 'ticket_thread_screen.dart';
 
 const _issueTypes = {
   'booking': 'Booking',
@@ -412,6 +413,22 @@ class _TicketDetailScreenState extends State<_TicketDetailScreen> {
                     Wrap(spacing: 8, runSpacing: 8, children: [for (final a in t.attachments) _Thumb(a)]),
                   ],
                   const SizedBox(height: 24),
+                  if (t.conversationId != null) ...[
+                    PrimaryButton(
+                      label: 'Conversation With Support',
+                      expand: true,
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => TicketThreadScreen(
+                              ticketId: t.ticketId,
+                              conversationId: t.conversationId!,
+                              closed: t.status == 'closed'),
+                        ));
+                        _load(); // a reply can reopen the ticket
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (!t.isClosed)
                     PrimaryButton(label: _busy ? 'Closing…' : 'Close Ticket', expand: true, onTap: _busy ? null : _close),
                 ],

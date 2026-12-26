@@ -35,6 +35,13 @@ class AppSession {
     }
   }
 
+  /// Keeps the shown name in step with the account name on the server.
+  Future<void> updateName(String value) async {
+    name = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kName, value);
+  }
+
   /// Saves the entered data.
   Future<void> save({
     required String accessToken,

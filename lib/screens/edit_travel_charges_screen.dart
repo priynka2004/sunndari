@@ -280,7 +280,7 @@ class _EditTravelChargesScreenState extends State<EditTravelChargesScreen> {
             children: [
               SunndariAppBar(onBack: () => Navigator.of(context).pop()),
               const SunndariPageHeading(
-                  title: 'Travel Charges', subtitle: 'See And Change What You Charge For Home Visits In Each City.'),
+                  title: 'Service Cities & Travel Charges', subtitle: 'See And Change What You Charge For Home Visits In Each City.'),
               const SizedBox(height: 14),
               if (_error != null)
                 Padding(

@@ -7,11 +7,14 @@
 //   GET /artists/portfolio/get_all/
 //   GET /artists/availability/schedule/get_all/
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/api_endpoints.dart';
 import '../models/artist/artist_profile.dart';
 import '../models/artist/package.dart';
 import '../models/artist/portfolio.dart';
@@ -23,6 +26,7 @@ import '../utils/media_url.dart';
 import '../utils/service_locator.dart';
 import '../utils/experience.dart';
 import '../widgets/common.dart';
+import '../widgets/cover_ratio.dart';
 import '../widgets/video_viewer.dart';
 import '../widgets/video_thumbnail.dart';
 
@@ -52,6 +56,10 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
   List<AddOn> _addOns = [];
   Map<int, String> _servicePhotos = {};
   ServiceLocationPrefs _loc = const ServiceLocationPrefs();
+  List<String> _serverAreas = const [];
+
+  /// Service areas as customers see them; the phone copy is only a fallback.
+  List<String> get _areas => _serverAreas.isNotEmpty ? _serverAreas : _loc.areas;
   List<Map<String, dynamic>> _schedule = [];
   String? _coverPath;
 
@@ -105,21 +113,42 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
       _addOns = await ArtistPageLocal.addOns();
       _servicePhotos = await ArtistPageLocal.servicePhotos();
       _loc = await ArtistPageLocal.location();
+      _serverAreas = await _loadServerAreas(_profile?.publicSlug);
       final prefs = await SharedPreferences.getInstance();
       _coverPath = prefs.getString('artist_cover_photo_${AppSession.instance.userId ?? 0}');
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<List<String>> _loadServerAreas(String? slug) async {
+    if (slug == null || slug.isEmpty) return const [];
+    try {
+      final uri = Uri.parse('${ApiEndpoints.baseUrl}${ApiEndpoints.publicArtistGet}')
+          .replace(queryParameters: {'slug': slug});
+      final r = await http.get(uri).timeout(const Duration(seconds: 15));
+      final data = (jsonDecode(r.body) as Map)['data'] as Map;
+      return ((data['serviceAreas'] as List?) ?? const [])
+          .map((e) => e is Map ? '${e['city'] ?? ''}' : '$e')
+          .where((e) => e.trim().isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Display name.
   String get _displayName {
-    final n = _extra.professionalName ?? _extra.displayName;
-    return (n != null && n.trim().isNotEmpty) ? n.trim() : (widget.name.isNotEmpty ? widget.name : 'Your Studio');
+    // The server value is what customers see; the copy on the phone can be old.
+    for (final n in [_profile?.displayName, _extra.professionalName, _extra.displayName, widget.name]) {
+      if (n != null && n.trim().isNotEmpty) return n.trim();
+    }
+    return 'Your Studio';
   }
 
   String get _city {
-    if (_loc.areas.isNotEmpty) return _loc.areas.first;
-    return (_profile?.city ?? '').trim();
+    final saved = (_profile?.city ?? '').trim();
+    if (saved.isNotEmpty) return saved;
+    return _areas.isNotEmpty ? _areas.first : '';
   }
 
   String get _bio => (_profile?.bio ?? '').trim();
@@ -404,20 +433,18 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
   Widget _header() {
     final cover = _remoteOrFile(_profile?.coverPhotoUrl, _coverPath);
     final photo = _remoteOrFile(_profile?.profilePhotoUrl, _extra.profilePhotoPath);
-    return Stack(
+    return CoverRatio(image: cover, builder: (ratio) => Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          height: 210,
-          decoration: BoxDecoration(
+        AspectRatio(aspectRatio: ratio, child: Container(
+                    decoration: BoxDecoration(
             gradient: AiraGradients.avatarOrb,
             borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
             image: cover == null ? null : DecorationImage(image: cover, fit: BoxFit.cover),
           ),
-        ),
-        Container(
-          height: 210,
-          decoration: BoxDecoration(
+        )),
+        AspectRatio(aspectRatio: ratio, child: Container(
+                    decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -425,7 +452,7 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
               stops: const [0, 0.5],
             ),
           ),
-        ),
+        )),
         SafeArea(
           bottom: false,
           child: Padding(
@@ -471,7 +498,7 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
           ),
         ),
       ],
-    );
+    ));
   }
 
   /// UI piece: identity.
@@ -752,7 +779,7 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
             children: [
               Text('Service Area', style: AiraText.sans(fontSize: 14, fontWeight: FontWeight.w800, color: AiraColors.roseDeep)),
               Text(
-                  '${_loc.areas.isEmpty ? (_city.isEmpty ? 'Not set yet' : _city) : _loc.areas.join(', ')}'
+                  '${_areas.isEmpty ? (_city.isEmpty ? 'Not set yet' : _city) : _areas.join(', ')}'
                       '${_loc.travelFree ? '' : ' • Travel charges shown before booking'}',
                   style: AiraText.sans(fontSize: 12, color: AiraColors.charcoalSoft, height: 1.35)),
             ],
@@ -830,7 +857,7 @@ class _PublicProfilePreviewScreenState extends State<PublicProfilePreviewScreen>
           if (experienceText != null) row(Icons.workspace_premium_outlined, 'Experience', experienceText),
           if (_extra.specialities.isNotEmpty) row(Icons.brush_outlined, 'Specialities', _extra.specialities.join(', ')),
           row(Icons.home_outlined, 'Where I Work', _loc.venueLabel),
-          row(Icons.location_on_outlined, 'Service Areas', _loc.areas.isEmpty ? (_city.isEmpty ? 'Not Set Yet' : _city) : _loc.areas.join(', ')),
+          row(Icons.location_on_outlined, 'Service Areas', _areas.isEmpty ? (_city.isEmpty ? 'Not Set Yet' : _city) : _areas.join(', ')),
           row(Icons.payments_outlined, 'Travel Charges',
               _loc.travelFree ? 'Free' : '₹${_loc.travelAmount.toStringAsFixed(0)} ${_loc.travelUnit.toLowerCase()}'),
           row(Icons.calendar_month_outlined, 'Working Days', days),

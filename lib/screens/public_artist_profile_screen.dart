@@ -17,6 +17,7 @@ import '../utils/artist_page_data.dart';
 import '../utils/experience.dart';
 import '../utils/media_url.dart';
 import '../widgets/common.dart';
+import '../widgets/cover_ratio.dart';
 import '../widgets/video_viewer.dart';
 import '../widgets/video_thumbnail.dart';
 
@@ -326,20 +327,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   Widget _header() {
     final cover = _net(_coverPhotoUrl);
     final photo = _net(_profilePhotoUrl);
-    return Stack(
+    return CoverRatio(image: cover, builder: (ratio) => Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          height: 210,
-          decoration: BoxDecoration(
+        AspectRatio(aspectRatio: ratio, child: Container(
+                    decoration: BoxDecoration(
             gradient: AiraGradients.avatarOrb,
             borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
             image: cover == null ? null : DecorationImage(image: cover, fit: BoxFit.cover),
           ),
-        ),
-        Container(
-          height: 210,
-          decoration: BoxDecoration(
+        )),
+        AspectRatio(aspectRatio: ratio, child: Container(
+                    decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -347,7 +346,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
               stops: const [0, 0.5],
             ),
           ),
-        ),
+        )),
         SafeArea(
           bottom: false,
           child: Padding(
@@ -377,7 +376,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
           ),
         ),
       ],
-    );
+    ));
   }
 
   Widget _identity() => Padding(

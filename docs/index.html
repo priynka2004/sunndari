@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta property="og:site_name" content="Sunndari">
-  <meta property="og:url" content="https://sunndari.com/">
-  <meta property="og:image" content="https://sunndari.com/logo.png">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sunndari</title>
+  <meta property="og:site_name" content="Sunndari">
+  <meta property="og:url" content="https://sunndari.com/open/">
+  <meta property="og:image" content="https://sunndari.com/assets/sunndari-official.jpeg">
   <meta property="og:title" content="Book this artist on Sunndari">
   <meta property="og:description" content="Tap to view this artist's profile and book in the Sunndari app.">
   <style>
@@ -35,12 +35,13 @@
   // CUSTOMER app (not the Artist app).
   var pkg = 'customer.sunndari.com';
   var scheme = 'sunndaricustomer';
-  // TODO: put the CUSTOMER app's App Store link here if it is different from this one.
-  var IOS_STORE = 'https://apps.apple.com/in/app/sunndari-artist/id6829472077';
+  // Put the CUSTOMER app's App Store link here. While empty, iPhone users are not sent to any store.
+  var IOS_STORE = '';
 
   var params = [];
   if (slug) params.push('slug=' + encodeURIComponent(slug));
   if (id) params.push('id=' + encodeURIComponent(id));
+  var referrer = params.join('&');
   if (params.length) params.push('t=' + Date.now()); // each tap is unique
   var path = 'app/profile' + (params.length ? '?' + params.join('&') : '');
 
@@ -51,10 +52,11 @@
 
   // App not installed -> Play Store (customer app).
   var playStore = 'https://play.google.com/store/apps/details?id=' + pkg
-    + (params.length ? '&referrer=' + encodeURIComponent(params.slice(0, -1).join('&')) : '');
+    + (referrer ? '&referrer=' + encodeURIComponent(referrer) : '');
 
-  var storeUrl = isIOS ? IOS_STORE : playStore;
-  document.getElementById('store').href = storeUrl;
+  var storeLink = document.getElementById('store');
+  if (isIOS && !IOS_STORE) storeLink.style.display = 'none';
+  else storeLink.href = isIOS ? IOS_STORE : playStore;
 
   var url = isAndroid
     ? 'intent://' + path + '#Intent;scheme=' + scheme + ';package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(playStore) + ';end'
@@ -69,13 +71,11 @@
   window.addEventListener('pagehide', markLeft);
   window.addEventListener('blur', markLeft);
 
-  if (isIOS) {
-    window.location.href = url;
+  window.location.href = url;
+  if (isIOS && IOS_STORE) {
     setTimeout(function () {
       if (!left && !document.hidden) window.location.href = IOS_STORE;
     }, 1500);
-  } else {
-    window.location.href = url;
   }
 </script>
 </body>

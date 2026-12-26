@@ -38,7 +38,7 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AiraScreenHeader(title: 'Business', onBack: () => Navigator.of(context).pop()),
+            AiraScreenHeader(title: 'Portfolio & Business Details', onBack: () => Navigator.of(context).pop()),
             AiraSegTabs(
               tabs: const [
                 SegTabItem('setup', 'Locations'),

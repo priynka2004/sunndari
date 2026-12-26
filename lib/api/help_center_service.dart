@@ -70,6 +70,15 @@ class HelpCenterService {
     return PaginatedResponse.fromJson(data, (e) => HelpMessage.fromJson(e));
   }
 
+  /// Writes in a support ticket's own thread.
+  Future<void> sendTicketMessage(int ticketId, String content) async {
+    await _apiService.post(
+      ApiEndpoints.helpCenterMessagesCreate,
+      data: {'ticket_id': ticketId, 'content': content},
+    );
+  }
+
+
   /// Sends message.
   /// API: POST /help_center/messages/create/
   Future<HelpMessage> sendMessage(String content) async {

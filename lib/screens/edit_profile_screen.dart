@@ -230,14 +230,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final initial = _brandCtrl.text.trim().isNotEmpty
         ? _brandCtrl.text.trim()[0].toUpperCase()
         : (_nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim()[0].toUpperCase() : 'S');
-    return SizedBox(
-      height: 190,
+    return Container(
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
-            bottom: 40,
-            child: GestureDetector(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 40),
+            child: AspectRatio(aspectRatio: 2, child: GestureDetector(
               onTap: _pickCoverPhoto,
               child: Container(
                 decoration: BoxDecoration(
@@ -255,7 +254,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
             ),
-          ),
+          )),
           Positioned(
             left: 18,
             bottom: 0,
