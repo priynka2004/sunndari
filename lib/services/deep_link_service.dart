@@ -31,8 +31,8 @@ import '../utils/service_locator.dart';
 const String kDeepLinkScheme = 'sunndari';
 const String kDeepLinkHost = 'app';
 
-/// Hosted redirect page (open/index.html on sunndari.com).
-const String kProfileOpenPageUrl = 'https://sunndari.com/open/';
+/// Hosted redirect page (docs/index.html, served at open.sunndari.com).
+const String kProfileOpenPageUrl = 'https://open.sunndari.com/';
 
 const String _kLastHandledLink = 'deep_link_last_handled';
 const String _kReferrerChecked = 'install_referrer_checked';
@@ -51,7 +51,7 @@ class DeepLinkService {
   String? _lastHandled; // loaded from SharedPreferences in init()
 
   /// Builds the https link that is shared (WhatsApp, Telegram, SMS, Instagram, anywhere).
-  /// Example: https://sunndari.com/open/?slug=priya-sheoran-e4c2de
+  /// Example: https://open.sunndari.com/?slug=priya-sheoran-e4c2de
   /// [artistId] is added too, so the CUSTOMER app can open the profile straight away.
   static String profileShareUrl(String slug, {int? artistId}) {
     final base = kProfileOpenPageUrl.endsWith('/') ? kProfileOpenPageUrl : '$kProfileOpenPageUrl/';
